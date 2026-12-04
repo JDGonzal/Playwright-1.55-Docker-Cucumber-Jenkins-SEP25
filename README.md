@@ -3595,3 +3595,128 @@ test('Nested Frame handling', async ({ page }) => {
 9. Ejecuto el paso `7.` y ahi si obtengo un resultado correcto.
 10. Pero al ejecutarlos en todos los ambiente, solo funciona en `chromium`, entonces le pongo mas bien un `skip` a la prueba.
 
+
+### 64. Tab/Window Handling
+
+1. Empezamos creando el archivo **`064_windowsHandling.spec.ts`** y ponemos lo básico:
+```js
+import { expect, test } from '@playwright/test';
+
+test('Single Tab Handling', async ({ page }) => {
+  await page.goto('https://demo.automationtesting.in/Windows.html');
+
+  await page.close();
+});
+
+test('Single Window Handling', async ({ page }) => {
+  await page.goto('https://demo.automationtesting.in/Windows.html');
+
+  await page.close();
+});
+
+test('Multiple Tab Handling', async ({ page }) => {
+  await page.goto('https://demo.automationtesting.in/Windows.html');
+
+  await page.close();
+});
+```
+2. Para la primera prueba defino una constante para el elemento como `[newTab]` a modo de promesa:
+```js
+  const [newTab]= await Promise.all([
+    page.waitForEvent('popup'),
+    page.click('#Tabbed > a > button') 
+    // //a[@href='http://www.selenium.dev']//button[@class='btn btn-info'][normalize-space()='click']
+    // 'button:has-text("click")'
+  ]);
+```
+3. Luego por fuera de la promesa, esperar por un _State_:
+```js
+  await newTab.waitForLoadState();
+```
+4. Voy a localizar el cuadro superior derecho con el texto de _Search_ y ponerle un texto:
+```js
+  await newTab.locator('.DocSearch-Button-Placeholder').click();
+  await newTab.locator('#docsearch-input').fill('Locator strategies');  
+  await newTab.waitForTimeout(2000);
+```
+5. Añado a esta prueba para que sea ejecutada ella sola el parámetro `.only`.
+6. Ejecuto en una `TERMINAL`: </br> `npx playwright test 064_windowsHandling --project=webkit --headed`
+7. Ahora comento el _Timeout_ y le añado un `expect`:
+```js
+  // await newTab.waitForTimeout(2000);
+  await expect(
+    newTab.getByRole('link', { name: 'Locator strategies', exact: true })
+  ).toBeVisible();
+```
+>[!IMPORTANT]
+>
+> El archivo **`.gitignore`**, le agregué dos elementos nuevos:
+> ```yml
+># user_data
+>user_data/*
+>userDataDir/*
+>
+># DOS
+>**/.DS_Store
+> ```
+>#### Carpeta **"user_data"**
+>
+>La carpeta `user_data` (o `userDataDir`) la crea Playwright cuando usas un contexto persistente (`launchPersistentContext`) para guardar cookies, caché, localStorage y sesiones iniciadas del navegador.
+>
+>**¿Qué hacer en cada caso?**
+>
+>* **En tu repositorio (Git): Ignórala**. Contiene datos locales, archivos temporales pesados y posibles tokens de sesión sensibles que no deben subirse al código fuente. Agrega `user_data/` a tu archivo **`.gitignore`**.
+>* **En tu computadora**:
+>   * Déjala si tus pruebas dependen de mantener una sesión abierta (por ejemplo, evitar hacer login cada vez que ejecutas el script).
+>   * Bórrala si quieres que la próxima ejecución empiece desde cero, limpia y sin cookies ni datos previos, o si está ocupando mucho espacio en disco. Playwright la volverá a crear automáticamente si tu código sigue usando el contexto persistente.
+
+8. Vamos para la segunda prueba y debemos seleccionar el segundo elemento del menú con el texto `Open New Seperate`  en el botón con el texto `click` antes copiamos el del procedimiento anterior, y hacemos los cambios requeridos:
+```js
+test.only('Single Window Handling', async ({ page }) => {
+  await page.goto('https://demo.automationtesting.in/Windows.html');
+  await page.locator('.analystic[href="#Seperate"]').click();
+  const [newWindow]= await Promise.all([
+    page.waitForEvent('popup'),
+    page.click('button[onclick="newwindow()"]')
+  ]);
+  await newWindow.waitForLoadState();
+  await newWindow.locator('.DocSearch-Button-Placeholder').click();
+  await newWindow.locator('#docsearch-input').fill('Locator strategies');
+  // await newWindow.waitForTimeout(2000);
+  await expect(
+    newWindow.getByRole('link', { name: 'Locator strategies', exact: true })
+  ).toBeVisible();
+
+  await page.close();
+});
+```
+9. Ejecutamos en la terminal para verificar su funcionamiento: </br> `npx playwright test 064_windowsHandling --project=chromium --headed`
+10. Para el Tercer tabulador, empezamos con lo básico el _locator_ del tabulador:
+```js
+  await page.locator('.analystic[href="#Multiple"]').click();
+```
+11. -copiamos lo del annterior procedimiento y hacemos los respectivos cambios:
+```js
+test.only('Multiple Tab Handling', async ({ page }) => {
+  await page.goto('https://demo.automationtesting.in/Windows.html');
+  await page.locator('.analystic[href="#Multiple"]').click();
+    const [multipleTabs]= await Promise.all([
+    page.waitForEvent('popup'),
+    page.click("button[onclick='multiwindow()']")
+  ]);
+  await multipleTabs.waitForLoadState();
+  const pages = multipleTabs.context().pages();
+  // await multipleTabs.waitForTimeout(2000);
+  await expect(pages.length).toBe(3);
+
+  await pages[1]?.locator('#email').fill('test@example.com');
+
+  await pages[2]?.locator('.DocSearch-Button-Placeholder').click();
+  await pages[2]?.locator('#docsearch-input').fill('Locator strategies');
+
+  await page.close();
+});
+```
+12. Vuelvo a probar con el comando del paso 9.
+13. Quito el `.only`.
+
